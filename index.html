@@ -1,0 +1,305 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mario Adventure Game</title>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #87ceeb;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    overflow: hidden;
+}
+
+h1 {
+    padding: 12px;
+    color: #e63946;
+}
+
+#score {
+    font-size: 22px;
+    font-weight: bold;
+    margin: 10px;
+}
+
+#game {
+    width: 100%;
+    height: 450px;
+    background: linear-gradient(#70c5ff 70%, #65b741 70%);
+    position: relative;
+    overflow: hidden;
+    border-top: 5px solid white;
+    border-bottom: 8px solid #654321;
+}
+
+#player {
+    width: 45px;
+    height: 55px;
+    background: #e63946;
+    position: absolute;
+    bottom: 0;
+    left: 60px;
+    border-radius: 10px 10px 4px 4px;
+    font-size: 30px;
+    text-align: center;
+    z-index: 5;
+}
+
+.platform {
+    position: absolute;
+    height: 18px;
+    background: #8b4513;
+    border: 3px solid #5c3317;
+}
+
+.coin {
+    position: absolute;
+    width: 25px;
+    height: 25px;
+    background: gold;
+    border-radius: 50%;
+    border: 3px solid orange;
+    font-size: 15px;
+}
+
+.enemy {
+    position: absolute;
+    bottom: 0;
+    width: 40px;
+    height: 35px;
+    background: #713b20;
+    border-radius: 15px 15px 5px 5px;
+    font-size: 24px;
+    text-align: center;
+}
+
+#message {
+    font-size: 24px;
+    color: red;
+    font-weight: bold;
+    margin: 10px;
+}
+
+button {
+    padding: 12px 25px;
+    margin: 8px;
+    background: #e63946;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 16px;
+}
+
+button:hover {
+    background: #a4161a;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🍄 Mario Adventure Game</h1>
+
+<div id="score">Score: 0</div>
+
+<div id="game">
+    <div id="player">🏃</div>
+
+    <div class="platform" style="left:250px; bottom:110px; width:130px;"></div>
+    <div class="platform" style="left:500px; bottom:170px; width:130px;"></div>
+    <div class="platform" style="left:780px; bottom:120px; width:130px;"></div>
+
+    <div class="coin" style="left:280px; bottom:150px;">$</div>
+    <div class="coin" style="left:330px; bottom:150px;">$</div>
+    <div class="coin" style="left:550px; bottom:210px;">$</div>
+    <div class="coin" style="left:600px; bottom:210px;">$</div>
+    <div class="coin" style="left:830px; bottom:160px;">$</div>
+
+    <div class="enemy" id="enemy" style="left:650px;">👾</div>
+</div>
+
+<div id="message">Use Arrow Keys to Play!</div>
+
+<button onclick="restartGame()">Restart Game</button>
+
+<script>
+$(document).ready(function() {
+
+    let player = $("#player");
+    let game = $("#game");
+
+    let x = 60;
+    let y = 0;
+    let velocityY = 0;
+    let score = 0;
+    let jumping = false;
+    let gameOver = false;
+
+    let enemyX = 650;
+    let enemyDirection = 1;
+
+    const keys = {};
+
+    $(document).keydown(function(e) {
+        keys[e.key] = true;
+
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", " "].includes(e.key)) {
+            e.preventDefault();
+        }
+    });
+
+    $(document).keyup(function(e) {
+        keys[e.key] = false;
+    });
+
+    function updateGame() {
+        if (gameOver) return;
+
+        // Player movement
+        if (keys["ArrowRight"] || keys["d"]) {
+            x += 5;
+        }
+
+        if (keys["ArrowLeft"] || keys["a"]) {
+            x -= 5;
+        }
+
+        x = Math.max(0, Math.min(x, game.width() - 45));
+
+        // Jump
+        if ((keys["ArrowUp"] || keys[" "] || keys["w"]) && !jumping) {
+            velocityY = 13;
+            jumping = true;
+        }
+
+        velocityY -= 0.6;
+        y += velocityY;
+
+        // Ground collision
+        if (y < 0) {
+            y = 0;
+            velocityY = 0;
+            jumping = false;
+        }
+
+        // Platform collision
+        const platforms = [
+            {left:250, right:380, top:110},
+            {left:500, right:630, top:170},
+            {left:780, right:910, top:120}
+        ];
+
+        platforms.forEach(function(p) {
+            let oldY = y - velocityY;
+
+            if (
+                velocityY < 0 &&
+                oldY >= p.top &&
+                y <= p.top &&
+                x + 45 > p.left &&
+                x < p.right
+            ) {
+                y = p.top;
+                velocityY = 0;
+                jumping = false;
+            }
+        });
+
+        player.css({
+            left: x + "px",
+            bottom: y + "px"
+        });
+
+        // Collect coins
+        $(".coin").each(function() {
+            let coin = $(this);
+
+            let coinX = parseInt(coin.css("left"));
+            let coinY = parseInt(coin.css("bottom"));
+
+            if (
+                x < coinX + 25 &&
+                x + 45 > coinX &&
+                y < coinY + 25 &&
+                y + 55 > coinY
+            ) {
+                coin.remove();
+                score += 10;
+                $("#score").text("Score: " + score);
+            }
+        });
+
+        // Enemy movement
+        enemyX += enemyDirection * 2;
+
+        if (enemyX > game.width() - 40 || enemyX < 400) {
+            enemyDirection *= -1;
+        }
+
+        $("#enemy").css("left", enemyX + "px");
+
+        // Enemy collision
+        if (
+            x < enemyX + 40 &&
+            x + 45 > enemyX &&
+            y < 35 &&
+            y + 55 > 0
+        ) {
+            gameOver = true;
+            $("#message").text("Game Over! Your Score: " + score);
+            return;
+        }
+
+        requestAnimationFrame(updateGame);
+    }
+
+    window.restartGame = function() {
+        x = 60;
+        y = 0;
+        velocityY = 0;
+        score = 0;
+        jumping = false;
+        gameOver = false;
+        enemyX = 650;
+        enemyDirection = 1;
+
+        $("#score").text("Score: 0");
+        $("#message").text("Use Arrow Keys to Play!");
+
+        player.css({left: "60px", bottom: "0px"});
+        $("#enemy").css("left", "650px");
+
+        $(".coin").remove();
+
+        [
+            [280,150], [330,150],
+            [550,210], [600,210],
+            [830,160]
+        ].forEach(function(c) {
+            game.append(
+                '<div class="coin" style="left:' +
+                c[0] + 'px;bottom:' + c[1] + 'px;">$</div>'
+            );
+        });
+
+        requestAnimationFrame(updateGame);
+    };
+
+    updateGame();
+});
+</script>
+
+</body>
+</html>
